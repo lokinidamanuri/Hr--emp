@@ -7,7 +7,7 @@ import streamlit as st
 
 from app import config, database, prompts, schemas
 
-st.set_page_config(page_title="HR Policy Assistant (LLM)", layout="wide")
+st.set_page_config(page_title="HR Policy Assistant (LLM)", layout="wide", page_icon="✦")
 
 
 @st.cache_resource
@@ -36,54 +36,6 @@ SAMPLES = {
 }
 
 
-# ------------------------------------------------------------------ sidebar
-with st.sidebar:
-    st.header("HR Policy Assistant")
-    if config.api_key_ok():
-        st.success(f"OpenAI connected · `{config.OPENAI_MODEL}`", icon=":material/check_circle:")
-        st.caption(f"Key {config.masked_key()} · embeddings `{config.OPENAI_EMBEDDING_MODEL}`")
-    else:
-        st.error("OPENAI_API_KEY missing", icon=":material/key_off:")
-
-    emps = database.list_employees()
-    labels = {e["employee_id"]: f"{e['employee_id']} · {e['employee_name']}" for e in emps}
-    st.selectbox("Signed in as", list(labels), format_func=labels.get, key="employee_id",
-                 help="Simulated login. The employee ID is injected into every tool call by code; the LLM never chooses it.")
-    me = next(e for e in emps if e["employee_id"] == ss.employee_id)
-    c1, c2 = st.columns(2)
-    c1.metric("Annual leave", me["annual_leave_balance"])
-    c2.metric("Sick leave", me["sick_leave_balance"])
-    st.caption(f"Department: {me['department']}")
-
-    st.subheader("Try a prompt")
-    for group, qs in SAMPLES.items():
-        st.markdown(f"**{group}**")
-        for q in qs:
-            if st.button(q, key=f"s-{q}", width="stretch", disabled=not config.api_key_ok()):
-                ss.pending = q
-    st.divider()
-    c1, c2 = st.columns(2)
-    if c1.button("Clear chat", width="stretch"):
-        ss.messages, ss.last = [], None
-        st.rerun()
-    if c2.button("Reset DB", width="stretch"):
-        database.reset_database()
-        ss.messages, ss.last = [], None
-        st.rerun()
-
-if not config.api_key_ok():
-    st.title("Add your OpenAI API key to start")
-    st.markdown("This project is LLM-based: every answer is produced by OpenAI models through LangGraph.")
-    st.code("1. In the project folder, open the file  .env\n"
-            "2. Set:   OPENAI_API_KEY=sk-...your key...\n"
-            "3. Save the file and restart:  streamlit run streamlit_app.py", language=None)
-    st.caption("Get a key at https://platform.openai.com/api-keys")
-    st.stop()
-
-from app.agents import ask_assistant  # noqa: E402  (imported after the key check)
-
-
-# ------------------------------------------------------------------ helpers
 def history_for_llm() -> list:
     return [{"role": m["role"], "content": m["content"]} for m in ss.messages][-config.HISTORY_TURNS:]
 
@@ -91,11 +43,12 @@ def history_for_llm() -> list:
 def ask(question: str):
     history = history_for_llm()
     try:
+        from app.agents import ask_assistant
         with st.spinner("Thinking…"):
             result = ask_assistant(ss.employee_id, question, history)
     except Exception as exc:
         result = {"route": "error", "confidence": None, "reason": f"{type(exc).__name__}",
-                  "answer": f"Error calling OpenAI: {exc}", "trace": [], "usage": {"llm_calls": 0, "total_tokens": 0, "latency_ms": 0}}
+                  "answer": "Could not complete the request. Check your connection and API configuration. Verify any changes before retrying.", "trace": [], "usage": {"llm_calls": 0, "total_tokens": 0, "latency_ms": 0}}
     ss.messages.append({"role": "user", "content": question})
     ss.messages.append({"role": "assistant", "content": result["answer"], "result": result})
     ss.last = {"question": question, **result}
@@ -206,39 +159,156 @@ def render_trace(result: dict):
                 st.write(step.get("result", ""))
 
 
-# ------------------------------------------------------------------ main
-if ss.pending:
-    q, ss.pending = ss.pending, None
-    ask(q)
+PAGES = ["Assistant", "Workflow trace", "Database", "Evaluation", "Prompts & tools"]
+ss.setdefault("page", PAGES[0])
+ready = config.api_key_ok()
+
+st.html("""
+<style>
+@media (prefers-color-scheme: light) {
+.stApp, [data-testid="stHeader"] {background:#f7f8fc;color:#17213b}
+[data-testid="stSidebar"] {background:white;border-right:1px solid #e2e6f0}
+}
+.stMainBlockContainer {max-width:960px;padding-top:4rem;padding-bottom:3rem}
+.stApp button[kind="secondary"], .stApp button[kind="primary"] {
+    min-height:44px;border-radius:10px;border:1px solid #e2e6f0;
+    background:white;color:#17213b;font-weight:600}
+.stApp button[kind="primary"] {background:#5046dc;color:white;border-color:#5046dc}
+.stApp button[kind="secondary"]:hover {background:#ecebff;color:#4436b8;border-color:#5046dc}
+.stApp button[kind="primary"]:hover {background:#4338ca}
+.stApp button:active:not(:disabled) {transform:translateY(1px)}
+.stApp button:focus-visible {outline:3px solid #5046dc;outline-offset:3px}
+.stApp button:disabled {opacity:.6;cursor:not-allowed}
+.st-key-annual,.st-key-sick {padding:16px 24px;border-radius:16px}
+.st-key-annual {background:#ecebff;color:#4436b8}
+.st-key-sick {background:#def6ef;color:#08735d}
+.st-key-quick button[kind="secondary"] {min-height:88px;justify-content:flex-start;
+    text-align:left;padding:16px;border-radius:14px;box-shadow:0 3px 8px #17213b08}
+.st-key-quick button p {text-align:left}
+.st-key-menu button[kind] {justify-content:flex-start;border:0;text-align:left}
+.st-key-menu button[kind="primary"] {background:#ecebff;color:#4436b8}
+[data-testid="stChatMessage"] {background:white;border-radius:16px}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {background:#ecebff}
+[data-testid="stChatInput"] {border-radius:16px;border:1px solid #c7cbe0}
+@media(max-width:640px){
+.stMainBlockContainer {padding:4rem 1rem 2rem}
+.stApp h1 {font-size:1.65rem}
+.st-key-quick button[kind="secondary"] {min-height:52px}
+.st-key-balances [data-testid="stColumn"] {min-width:0!important;width:46%!important;flex:1 1 46%!important}
+.st-key-sick,.st-key-annual {padding:12px}
+.st-key-balances [data-testid="stMetricValue"] {font-size:1.4rem}
+}
+</style>
+""")
+
+
+def navigate(page):
+    ss.page = page
+
+
+def clear_chat():
+    ss.messages, ss.last, ss.pending = [], None, None
+    navigate("Assistant")
+
+
+def submit(question):
+    ss.pending = question
+    navigate("Assistant")
+
+
+@st.dialog("Reset the demo database?")
+def confirm_reset():
+    st.warning("This deletes all demo leave requests and IT tickets and restores employee balances for everyone.")
+    if st.button("Reset all demo data", type="primary"):
+        database.reset_database()
+        clear_chat()
+        ss.pop("eval_rows", None)
+        st.rerun()
+    if st.button("Cancel"):
+        st.rerun()
+
+
+employees = {e["employee_id"]: e for e in database.list_employees()}
+with st.sidebar:
+    st.markdown("## :violet[✦] PeopleDesk")
+    st.button("New chat", icon=":material/add:", type="primary", width="stretch", on_click=clear_chat)
+    st.caption("WORKSPACE")
+    with st.container(key="menu"):
+        for page, icon in zip(PAGES, ["chat_bubble", "account_tree", "database", "bar_chart", "code"]):
+            st.button(page, icon=f":material/{icon}:", width="stretch",
+                      type="primary" if page == ss.page else "secondary",
+                      on_click=navigate, args=(page,))
+    st.divider()
+    eid = st.selectbox("Demo employee", list(employees), key="employee_id",
+                       format_func=lambda k: employees[k]["employee_name"], on_change=clear_chat)
+    me = employees[eid]
+    st.caption(f"{eid} · {me['department']} · Simulated login")
+    left, right = st.columns(2)
+    left.button("Clear chat", on_click=clear_chat, width="stretch")
+    if right.button("Reset DB", width="stretch"):
+        confirm_reset()
+
+if ready and ss.pending:
+    question, ss.pending = ss.pending, None
+    ask(question)
     st.rerun()
 
-tab_chat, tab_flow, tab_db, tab_eval, tab_prompts = st.tabs(
-    ["Assistant", "Workflow trace", "Database", "Evaluation", "Prompts & tools"])
+st.markdown("**HR Policy Assistant**　 " + (":green[● API key configured]" if ready else "· Demo mode"))
+st.divider()
+if not ready:
+    st.info("Set OPENAI_API_KEY in your environment or Streamlit secrets and restart to enable chat and evaluation.")
 
-with tab_chat:
-    st.subheader("Ask about HR policy, your leave, salary deductions or IT")
-    for m in ss.messages:
-        with st.chat_message(m["role"]):
-            if m["role"] == "user":
-                st.markdown(m["content"])
-            else:
-                st.markdown(m["content"])
-                r = m["result"]
-                conf = f" · confidence {r['confidence']:.2f}" if r.get("confidence") is not None else ""
-                st.markdown(f"<span style='color:{COLOR.get(r['route'], '#666')};font-weight:600'>{r['route']}</span>"
-                            f"<span style='color:gray'>{conf} · {r['usage']['llm_calls']} LLM calls · "
-                            f"{r['usage']['total_tokens']} tokens · {r['usage']['latency_ms']} ms — {r['reason']}</span>",
-                            unsafe_allow_html=True)
+if ss.page == "Assistant":
     if not ss.messages:
-        st.info("Pick a sample prompt on the left or type below. Open **Workflow trace** to see every prompt, "
-                "LLM response, tool call and SQL statement.")
+        st.title("Hello, " + me["employee_name"].split()[0])
+        st.write("What can I help you with today?")
+        with st.container(key="balances"):
+            for column, kind in zip(st.columns(2), ["annual", "sick"]):
+                with column.container(key=kind):
+                    days = me[kind + "_leave_balance"]
+                    st.metric(kind.capitalize() + " leave", f"{days} day" + ("" if days == 1 else "s"))
+        st.subheader("Quick questions")
+        shortcuts = [
+            ("Leave", "How much annual leave do I have left?"),
+            ("Policy", "What is the laptop allowance?"),
+            ("Pay", "If I take 3 unpaid days, how much is deducted?"),
+            ("IT support", "What's the status of my tickets?"),
+        ]
+        with st.container(key="quick"):
+            for index, (label, q) in enumerate(shortcuts):
+                if index % 2 == 0:
+                    pair = st.columns(2)
+                pair[index % 2].button(f"**{label}**  \n{q}", icon=":material/north_east:",
+                                       width="stretch", disabled=not ready, on_click=submit, args=(q,))
+        with st.expander("More sample questions"):
+            for group, questions in SAMPLES.items():
+                st.caption(group)
+                for q in questions:
+                    st.button(q, key="sample-" + q, disabled=not ready, on_click=submit, args=(q,))
+    else:
+        st.title("Conversation")
+        for message in ss.messages:
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
+                if "result" in message:
+                    r = message["result"]
+                    usage = r["usage"]
+                    st.caption(f"{r['route']} · {usage['llm_calls']} calls · {usage['total_tokens']} tokens · {usage['latency_ms']} ms")
+        st.button("View workflow", on_click=navigate, args=("Workflow trace",))
+        if ss.last["route"] == "leave_agent":
+            c1, c2 = st.columns(2)
+            c1.button("Show leave history", on_click=submit, args=("Show my leave history",), disabled=not ready)
+            c2.button("Apply for leave", on_click=submit, args=("I want to apply for leave. What details do you need?",), disabled=not ready)
+    with st.container():
+        question = st.chat_input("Ask about leave, pay, policies or IT…", disabled=not ready)
+        if question and question.strip():
+            submit(question.strip())
+            st.rerun()
+        st.caption("Check important decisions with HR.")
+else:
+    st.title(ss.page)
 
-prompt = st.chat_input("e.g. Book 2 days annual leave from next Monday")
-if prompt:
-    ask(prompt)
-    st.rerun()
-
-with tab_flow:
+if ss.page == "Workflow trace":
     if ss.last:
         st.markdown(f"**Prompt:** {ss.last['question']}")
         st.markdown(f"**Answer:** {ss.last['answer']}")
@@ -247,28 +317,34 @@ with tab_flow:
         st.graphviz_chart(workflow_dot(None), width="stretch")
         st.info("Ask something to see the path light up and every LLM call in detail.")
 
-with tab_db:
+elif ss.page == "Database":
+    table = st.radio("Records", ["Employees", "Leave requests", "IT tickets"], horizontal=True)
     only_me = st.toggle("Only my rows", value=False)
     where, p = (" WHERE employee_id = ?", (ss.employee_id,)) if only_me else ("", ())
     with database.get_connection() as conn:
         for title, sql in [("employees", "SELECT * FROM employees"),
                            ("leave_requests", "SELECT * FROM leave_requests{w} ORDER BY request_id DESC"),
                            ("it_tickets", "SELECT * FROM it_tickets{w} ORDER BY ticket_id DESC")]:
-            st.markdown(f"**{title}**")
+            if title != table.lower().replace(" ", "_"):
+                continue
             q = sql.format(w=where) if "{w}" in sql else sql + where
             st.dataframe(pd.read_sql(q, conn, params=p), hide_index=True, width="stretch")
     st.caption(f"File: {database.DB_PATH}")
 
-with tab_eval:
+elif ss.page == "Evaluation":
     from app.eval_cases import CASES, EMPLOYEE
     st.markdown(f"Runs **{len(CASES)} golden cases** as {EMPLOYEE} against the live OpenAI model on a throwaway copy "
                 "of the database (your demo data is not touched). Each case checks the route, the answer content and "
                 "how many rows were written.")
     st.caption("Uses roughly 40–60 LLM calls; with gpt-4o-mini that costs about a cent.")
-    if st.button("Run evaluation", type="primary"):
+    if st.button("Run evaluation", type="primary", disabled=not ready):
         from app.evaluate import run_eval
         bar = st.progress(0.0, text="Running…")
-        rows = run_eval(progress=lambda n, t: bar.progress(n / t, text=f"Case {n} of {t}"))
+        try:
+            rows = run_eval(progress=lambda n, t: bar.progress(n / t, text=f"Case {n} of {t}"))
+        except Exception:
+            st.error("Evaluation failed. Check model access and try again.")
+            st.stop()
         bar.empty()
         ss.eval_rows = rows
     if ss.get("eval_rows"):
@@ -278,9 +354,11 @@ with tab_eval:
         c[1].metric("Routing accuracy", f"{df['route_ok'].mean():.0%}")
         c[2].metric("Total tokens", f"{int(df['tokens'].sum()):,}")
         c[3].metric("Avg LLM latency", f"{df['latency_ms'].mean():.0f} ms")
+        st.subheader("Cases passed by route")
+        st.bar_chart(df.groupby("expected_route")["pass"].sum(), color="#5046DC", height=240)
         st.dataframe(df, hide_index=True, width="stretch")
 
-with tab_prompts:
+elif ss.page == "Prompts & tools":
     st.markdown("Every system prompt and tool schema the LLM sees. Edit them in `app/prompts.py` and `app/schemas.py`.")
     for name in ["SUPERVISOR", "POLICY_AGENT", "LEAVE_AGENT", "SALARY_AGENT", "IT_AGENT", "CLARIFY", "OUT_OF_SCOPE"]:
         with st.expander(name):
