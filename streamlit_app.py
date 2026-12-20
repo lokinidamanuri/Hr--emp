@@ -163,43 +163,116 @@ PAGES = ["Assistant", "Workflow trace", "Database", "Evaluation", "Prompts & too
 ss.setdefault("page", PAGES[0])
 ready = config.api_key_ok()
 
+with st.sidebar:
+    st.markdown("## :violet[✦] PeopleDesk")
+    dark = st.toggle("Dark mode", value=False, key="dark_mode", help="Switch between light and dark colors.")
+
+dark_palette = """
+.stApp {
+    --canvas:#101629; --panel:#192239; --ink:#f3f6ff; --muted:#c2cde3;
+    --rule:#465675; --selected:#333763; --on-selected:#e0dfff;
+    --lavender:#302e60; --purple:#e1dcff; --mint:#123e3b; --teal:#9ff4d8;
+}
+""" if dark else ""
+
 st.html("""
 <style>
-@media (prefers-color-scheme: light) {
-.stApp, [data-testid="stHeader"] {background:#f7f8fc;color:#17213b}
-[data-testid="stSidebar"] {background:white;border-right:1px solid #e2e6f0}
+.stApp {
+    --canvas:#f5f7fc; --panel:#ffffff; --ink:#182139; --muted:#465570;
+    --rule:#ced6e4; --selected:#e7e5ff; --on-selected:#322b95;
+    --lavender:#e9e7ff; --purple:#33248b; --mint:#d8f6ec; --teal:#075644;
 }
-.stMainBlockContainer {max-width:960px;padding-top:4rem;padding-bottom:3rem}
-.stApp button[kind="secondary"], .stApp button[kind="primary"] {
-    min-height:44px;border-radius:10px;border:1px solid #e2e6f0;
-    background:white;color:#17213b;font-weight:600}
-.stApp button[kind="primary"] {background:#5046dc;color:white;border-color:#5046dc}
-.stApp button[kind="secondary"]:hover {background:#ecebff;color:#4436b8;border-color:#5046dc}
-.stApp button[kind="primary"]:hover {background:#4338ca}
+DARK_OVERRIDES
+.stApp, .stApp [data-testid="stHeader"], .stApp [data-testid="stMain"] {
+    background:var(--canvas);color:var(--ink)}
+.stApp [data-testid="stSidebar"] {background:var(--panel);color:var(--ink);border-right:1px solid var(--rule)}
+.stApp :is(h1,h2,h3,h4,[data-testid="stWidgetLabel"],[data-testid="stMetricValue"],
+    [data-testid="stCaptionContainer"],[data-testid="stSidebarCollapseButton"] button,
+    [data-testid="stExpandSidebarButton"] button) {color:var(--ink)!important}
+.stApp [data-testid="stCaptionContainer"] p {color:var(--muted)!important}
+.stApp [data-testid="stMarkdownContainer"]:not(button *,summary *,pre *) {color:inherit}
+.stApp :is(button[kind="secondary"],details,[data-testid="stChatMessage"],[data-testid="stChatInput"],
+    [data-testid="stChatInput"] textarea,[data-baseweb="select"]>div) {
+    color:var(--ink);background:var(--panel);border-color:var(--rule)}
+.stApp [data-testid="stChatInput"] div {background-color:transparent}
+.stApp [data-testid="stChatInput"] textarea::placeholder {color:var(--muted);opacity:1}
+.stApp :is([data-testid="stChatInputSubmitButton"],[data-baseweb="select"] svg,summary) {color:var(--ink);fill:currentColor}
+.stApp details summary:hover,.stApp button[kind="secondary"]:hover {background:var(--selected);color:var(--on-selected)}
+.stApp .st-key-quick button[kind] :is(p,div,span) {
+    white-space:normal!important;overflow-wrap:anywhere;-webkit-line-clamp:unset!important;
+    max-height:none!important;text-overflow:clip!important}
+.stApp .st-key-menu button[kind="secondary"] {color:var(--ink);background:transparent}
+.stApp .st-key-menu button[kind]:hover,.stApp .st-key-menu button[kind="primary"] {
+    background:var(--selected);color:var(--on-selected);border:1px solid var(--rule)}
+.stApp .st-key-quick button[kind]:disabled {color:var(--ink);background:var(--panel)}
+.stApp .balance.annual {background:var(--lavender);color:var(--purple)}
+.stApp .balance.sick {background:var(--mint);color:var(--teal)}
+.stApp .st-key-quick button[kind] {border-color:var(--rule);box-shadow:0 2px 5px #10182808}
+
+.stMainBlockContainer {max-width:1056px;padding:4.5rem clamp(1rem,4vw,4rem) 3rem}
+.stApp h1 {font-size:clamp(1.8rem,3.2vw,2.5rem);letter-spacing:-.035em;line-height:1.2;padding:.35rem 0}
+.stApp h3 {font-size:1.3rem;letter-spacing:-.02em;padding:1rem 0 .25rem}
+.stApp button:is([kind="primary"],[kind="secondary"]) {
+    min-height:46px;border-radius:12px;font-weight:600}
+.stApp button[kind="primary"] {background:#493ac9;color:white;border-color:#493ac9}
+.stApp button[kind="primary"]:hover {background:#392ba6}
+.stApp button:focus-visible {outline:3px solid #847aff;outline-offset:3px}
 .stApp button:active:not(:disabled) {transform:translateY(1px)}
-.stApp button:focus-visible {outline:3px solid #5046dc;outline-offset:3px}
-.stApp button:disabled {opacity:.6;cursor:not-allowed}
-.st-key-annual,.st-key-sick {padding:16px 24px;border-radius:16px}
-.st-key-annual {background:#ecebff;color:#4436b8}
-.st-key-sick {background:#def6ef;color:#08735d}
-.st-key-quick button[kind="secondary"] {min-height:88px;justify-content:flex-start;
-    text-align:left;padding:16px;border-radius:14px;box-shadow:0 3px 8px #17213b08}
-.st-key-quick button p {text-align:left}
-.st-key-menu button[kind] {justify-content:flex-start;border:0;text-align:left}
-.st-key-menu button[kind="primary"] {background:#ecebff;color:#4436b8}
-[data-testid="stChatMessage"] {background:white;border-radius:16px}
-[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {background:#ecebff}
-[data-testid="stChatInput"] {border-radius:16px;border:1px solid #c7cbe0}
+.st-key-menu button[kind],.st-key-quick button[kind] {justify-content:flex-start;text-align:left;padding:12px 16px}
+.st-key-menu button[kind] {border:1px solid transparent;background:transparent;color:inherit}
+.st-key-menu button[kind="primary"],.st-key-menu button[kind]:hover {
+    background:var(--selected);color:var(--on-selected);border-color:var(--rule)}
+.st-key-menu button[kind] p {font-weight:600}
+.st-key-menu button[kind] :is(p,span,div),.st-key-quick button[kind] :is(p,span,div,strong) {
+    color:inherit!important;text-align:left;justify-content:flex-start}
+.st-key-menu button[kind]>div,.st-key-quick button[kind]>div {width:100%}
+.balance {padding:22px 24px;border-radius:18px;display:flex;flex-direction:column;gap:8px}
+.balance.annual {background:var(--lavender);color:var(--purple)}
+.balance.sick {background:var(--mint);color:var(--teal)}
+.balance .label {font-weight:600;font-size:1rem}
+.balance .value {font-weight:700;font-size:2.3rem;line-height:1.15;letter-spacing:-.035em}
+.balance .unit {font-size:1.1rem;font-weight:500;letter-spacing:0}
+.balance span {color:inherit!important}
+.st-key-quick button[kind] {min-height:94px;border:1px solid #858aa480;border-radius:16px}
+.st-key-quick button[kind] p {font-size:1rem;line-height:1.6}
+.st-key-quick button[kind] strong {font-size:1.08rem}
+.st-key-quick button[kind]:hover:not(:disabled) {color:var(--on-selected);background:var(--selected);border-color:#7466ef}
+.st-key-quick button[kind]:disabled {opacity:1;color:var(--ink);background:var(--panel);border-style:dashed;cursor:not-allowed}
+.st-key-quick button[kind]:disabled * {opacity:1!important;-webkit-text-fill-color:currentColor}
+[data-testid="stChatMessage"] {border:1px solid #858aa470;border-radius:16px;padding:1rem}
+[data-testid="stChatInput"] {border-radius:16px;border:1px solid #858aa4}
 @media(max-width:640px){
 .stMainBlockContainer {padding:4rem 1rem 2rem}
-.stApp h1 {font-size:1.65rem}
-.st-key-quick button[kind="secondary"] {min-height:52px}
+.st-key-quick button[kind] {min-height:64px;padding:10px 14px}
 .st-key-balances [data-testid="stColumn"] {min-width:0!important;width:46%!important;flex:1 1 46%!important}
-.st-key-sick,.st-key-annual {padding:12px}
-.st-key-balances [data-testid="stMetricValue"] {font-size:1.4rem}
+.balance {padding:16px 12px}
+.balance .value {font-size:1.75rem}
+.balance .label,.balance .unit {font-size:.94rem}
 }
+.stApp [data-testid="stChatInput"] textarea {
+    color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;opacity:1!important}
+.stApp [data-testid="stChatInput"] textarea::placeholder {
+    color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important;opacity:1!important}
+.stApp [data-testid="stCaptionContainer"],.stApp [data-testid="stCaptionContainer"] *,
+.stApp [data-testid="stCaption"],.stApp [data-testid="stCaption"] * {
+    color:var(--muted)!important;opacity:1!important}
+.stApp [data-testid="stHeader"] button:not([kind="primary"]),
+.stApp [data-testid="stSidebarHeader"] button {
+    background:var(--panel)!important;color:var(--ink)!important;opacity:1!important}
+.stApp [data-testid="stHeader"] button svg,.stApp [data-testid="stSidebarHeader"] button svg {
+    fill:var(--ink)!important}
+.stApp [data-testid="stSelectbox"] [data-baseweb="select"] div {
+    background:var(--panel)!important;color:var(--ink)!important}
+.stApp [data-testid="stSidebar"] [role="switch"] {outline:1px solid var(--muted)}
+.stApp [data-testid="stMetric"] {color:var(--ink)}
+.stApp [data-testid="stChatMessage"] p {color:var(--ink)}
+.stApp [data-testid="stHeader"] button *,
+.stApp [data-testid="stSidebarHeader"] button *,
+.stApp [data-testid="stSidebarCollapseButton"] *,
+.stApp [data-testid="stExpandSidebarButton"] * {
+    color:var(--ink)!important;opacity:1!important}
 </style>
-""")
+""".replace("DARK_OVERRIDES", dark_palette))
 
 
 def navigate(page):
@@ -230,7 +303,6 @@ def confirm_reset():
 
 employees = {e["employee_id"]: e for e in database.list_employees()}
 with st.sidebar:
-    st.markdown("## :violet[✦] PeopleDesk")
     st.button("New chat", icon=":material/add:", type="primary", width="stretch", on_click=clear_chat)
     st.caption("WORKSPACE")
     with st.container(key="menu"):
@@ -254,19 +326,23 @@ if ready and ss.pending:
     st.rerun()
 
 st.markdown("**HR Policy Assistant**　 " + (":green[● API key configured]" if ready else "· Demo mode"))
-st.divider()
 if not ready:
-    st.info("Set OPENAI_API_KEY in your environment or Streamlit secrets and restart to enable chat and evaluation.")
+    st.caption("Chat and evaluation are off. Set OPENAI_API_KEY in Streamlit secrets and restart to enable them.")
 
 if ss.page == "Assistant":
     if not ss.messages:
         st.title("Hello, " + me["employee_name"].split()[0])
-        st.write("What can I help you with today?")
+        st.write("Check your leave balance or ask about pay, HR policies and IT support.")
         with st.container(key="balances"):
             for column, kind in zip(st.columns(2), ["annual", "sick"]):
                 with column.container(key=kind):
                     days = me[kind + "_leave_balance"]
-                    st.metric(kind.capitalize() + " leave", f"{days} day" + ("" if days == 1 else "s"))
+                    unit = "day" if days == 1 else "days"
+                    st.html(
+                        f'<div class="balance {kind}">'
+                        f'<span class="label">{kind.capitalize()} leave</span>'
+                        f'<span class="value">{int(days)} <span class="unit">{unit}</span></span></div>'
+                    )
         st.subheader("Quick questions")
         shortcuts = [
             ("Leave", "How much annual leave do I have left?"),
@@ -278,7 +354,7 @@ if ss.page == "Assistant":
             for index, (label, q) in enumerate(shortcuts):
                 if index % 2 == 0:
                     pair = st.columns(2)
-                pair[index % 2].button(f"**{label}**  \n{q}", icon=":material/north_east:",
+                pair[index % 2].button(f"**{label}**  \n{q}", icon=(":material/north_east:" if ready else ":material/lock:"),
                                        width="stretch", disabled=not ready, on_click=submit, args=(q,))
         with st.expander("More sample questions"):
             for group, questions in SAMPLES.items():
