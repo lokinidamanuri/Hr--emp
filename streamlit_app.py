@@ -271,6 +271,30 @@ DARK_OVERRIDES
 .stApp [data-testid="stSidebarCollapseButton"] *,
 .stApp [data-testid="stExpandSidebarButton"] * {
     color:var(--ink)!important;opacity:1!important}
+/* Keep selected and hovered controls visually distinct in both palettes. */
+@media (hover: hover) {
+    .stApp button:is([kind="primary"],[kind="secondary"]):enabled:hover,
+    .stApp details summary:hover,
+    .stApp [data-testid="stToggle"] label:hover,
+    .stApp [data-testid="stRadio"] label:hover,
+    .stApp [data-baseweb="select"]:hover,
+    .stApp [data-testid="stChatInput"]:hover {
+        box-shadow:0 0 0 2px #8978f0;
+        border-radius:10px;
+        cursor:pointer;
+    }
+    .stApp [data-testid="stChatInput"]:hover {cursor:text}
+    .stApp .st-key-menu button[kind="primary"]:hover {
+        background:#4133b4;color:white;
+    }
+}
+.stApp :is(summary,button):focus-visible,
+.stApp :is([data-testid="stChatInput"],[data-baseweb="select"]):focus-within {
+    outline:3px solid #8978f0;outline-offset:2px;
+}
+.stApp .st-key-quick button[kind]:disabled:hover {
+    background:var(--panel);color:var(--ink);cursor:not-allowed;
+}
 </style>
 """.replace("DARK_OVERRIDES", dark_palette))
 
